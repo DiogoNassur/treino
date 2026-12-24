@@ -1,10 +1,10 @@
 // Ao publicar qualquer mudança no app, aumente este número: é isso que faz o
 // celular baixar a versão nova. Os dados de treino não passam por aqui.
-const VERSAO = 1;
+const VERSAO = 2;
 
 const CACHE = `treino-v${VERSAO}`;
 const ARQUIVOS = [
-  './', 'index.html', 'style.css', 'dados.js', 'graficos.js', 'app.js',
+  './', 'index.html', 'style.css', 'dados.js', 'graficos.js', 'guia.js', 'app.js',
   'manifest.webmanifest', 'icones/icone-192.png', 'icones/icone-512.png',
 ];
 

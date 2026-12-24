@@ -24,6 +24,8 @@ let mes = hoje().slice(0, 7);
 let periodo = 90;
 let exercicioGrafico = null;
 let diaAberto = hoje();
+let circuitoVisto = null; // null = o da vez
+let circuitoFolha = 'A';
 let rascunho = null; // exercício em edição nos Ajustes
 
 // ---------- Navegação (pelo #, para o botão voltar do Android funcionar) ----------
@@ -39,7 +41,7 @@ function render() {
   if (secao === 'dia' && eData(arg) && arg <= hoje()) telaDia(arg);
   else ({ hoje: () => telaDia(hoje()), calendario: telaCalendario, evolucao: telaEvolucao, ajustes: telaAjustes })[atual]();
 }
-addEventListener('hashchange', () => { if (folha.open) folha.close(); render(); scrollTo(0, 0); });
+addEventListener('hashchange', () => { circuitoVisto = null; if (folha.open) folha.close(); render(); scrollTo(0, 0); });
 
 // ---------- Hoje / um dia ----------
 function resumoSemana(data) {
@@ -79,22 +81,27 @@ function telaDia(data) {
   diaAberto = data;
   const d = estado.dias[data] || {}, p = plano(data), eHoje = data === hoje();
   const ontemForca = !d.forca && !d.corrida && estado.dias[somarDias(data, -1)]?.forca;
+  const sugerido = d.forca?.circuito || proximoCircuito(data);
+  const c = circuitoVisto || sugerido, exs = exerciciosDe(c), parado = eHoje && Guia.emAndamento();
   tela.innerHTML = `
     <h1>${esc(fmtData(data, { weekday: 'long', day: 'numeric', month: 'long' }))}</h1>
-    ${resumoSemana(data)}
-    ${eHoje && ontemForca ? '<p class="suave" style="margin:0 4px 12px">Ontem foi força. Hoje combina com corrida ou descanso.</p>' : ''}
-    <div class="bloco">
-      ${d.forca
-    ? `<button class="registro forca feito" data-acao="abrirForca">${ic('forca')}<span class="cresce"><b>Força feita</b>${resumoForca(d.forca)}</span>${ic('ok', 'ok')}</button>
-       <button class="texto" data-acao="abrirForca">${d.forca.valores ? 'Ajustar repetições' : 'Anotar repetições (opcional)'}</button>`
-    : `<button class="registro forca" data-acao="fizForca">${ic('forca')}<span class="cresce"><b>Fiz força</b>Semana ${p.semana} · ${plural(p.voltas, 'volta', 'voltas')}</span></button>
-       <button class="texto" data-acao="abrirForca">Ver circuito e anotar</button>`}
-    </div>
+    <section class="cartao">
+      <div class="linha"><h2 class="cresce" style="font-size:21px">Circuito ${c}</h2>
+        <div class="abas" role="group" aria-label="Circuito">${CIRCUITOS.map((x) => `<button data-acao="verCircuito" data-c="${x}" aria-pressed="${x === c}">${x}</button>`).join('')}</div></div>
+      <p class="suave">${d.forca ? `✓ Força feita${d.forca.circuito ? ` (${d.forca.circuito})` : ''} · ${resumoForca(d.forca)}` : `Semana ${p.semana} · ${plural(p.voltas, 'volta', 'voltas')}${c === sugerido ? ' · é a vez deste' : ''}`}</p>
+      ${eHoje && ontemForca ? '<p class="suave">Ontem foi força. Hoje combina com corrida ou descanso.</p>' : ''}
+      <ol class="lista">${exs.map((x) => `<li><b>${esc(x.nome)}</b>${x.opcional ? ' <span class="suave">opcional</span>' : ''}<span class="suave">${esc(x.alvo)}${x.dica ? `<br>${esc(x.dica)}` : ''}</span></li>`).join('')}</ol>
+      ${parado ? `<button class="principal forca" data-acao="continuarTreino">Continuar treino ${parado}</button>` : ''}
+      ${eHoje && exs.length ? `<button class="${d.forca || parado ? 'largo' : 'principal forca'}" ${d.forca || parado ? 'style="margin-top:8px"' : ''} data-acao="comecar" data-c="${c}">${d.forca ? 'Treinar de novo' : parado ? 'Começar do zero' : 'Começar'}</button>` : ''}
+      ${d.forca ? '' : `<button class="largo" style="margin-top:8px" data-acao="fizForca" data-c="${c}">Já fiz</button>`}
+      <button class="texto largo" data-acao="abrirForca" data-c="${d.forca?.circuito || c}">${d.forca?.valores ? 'Ajustar repetições' : 'Anotar repetições (opcional)'}</button>
+    </section>
     <div class="bloco">
       <button class="registro corrida ${d.corrida ? 'feito' : ''}" data-acao="abrirCorrida">${ic('corrida')}<span class="cresce">
         <b>${d.corrida ? 'Corrida feita' : 'Corri'}</b>${d.corrida ? resumoCorrida(d.corrida) : 'Distância e tempo'}
         ${d.corrida?.obs ? `<span class="suave" style="display:block">${esc(d.corrida.obs)}</span>` : ''}</span>${d.corrida ? ic('ok', 'ok') : ''}</button>
     </div>
+    ${resumoSemana(data)}
     <section class="cartao">${escalaBotoes('energia', 'Energia do dia', d.energia)}${escalaBotoes('dor', 'Dor muscular', d.dor)}</section>`;
 }
 
@@ -177,7 +184,7 @@ function telaEvolucao() {
   for (const med of ex?.medidas || []) {
     const l = ds.filter((d) => dia(d).forca?.valores?.[ex.id]?.[med.id] !== undefined);
     const valores = l.map((d) => dia(d).forca.valores[ex.id][med.id]);
-    if (!l.length || (med.rotulo === 'kg' && !valores.some(Boolean))) continue;
+    if (!l.length || (med.tipo === 'carga' && !valores.some(Boolean))) continue;
     const sub = h('div', 'sub'), g = h('div');
     sub.append(h('h3', '', med.rotulo), g); gF.append(sub);
     grafico(g, { pontos: pontos(l), descricao: `${ex.nome}: ${med.rotulo}`, series: [{ nome: med.rotulo, cor: 'var(--forca)', valores }] });
@@ -208,11 +215,12 @@ function telaAjustes() {
         ${localStorage.getItem(CHAVE_ANTERIOR) ? '<button data-acao="desfazerImportacao">Desfazer a última importação</button>' : ''}</div>
       <input type="file" id="arquivo" accept=".json,.txt,application/json,text/plain" hidden></section>
     <section class="cartao"><h2>Exercícios</h2><p class="suave" style="margin-bottom:8px">Toque para editar. Ocultar não apaga o histórico.</p>
-      ${exs.map((x, i) => `<div class="item ${x.oculto ? 'oculto' : ''}"><button class="abrir" data-acao="editarExercicio" data-id="${esc(x.id)}">${esc(x.nome)}<span class="suave" style="display:block">${x.oculto ? 'Oculto' : `${x.opcional ? 'Opcional · ' : ''}${esc(x.alvo)}`}</span></button>
-        <button class="mover" data-acao="subir" data-i="${i}" ${i ? '' : 'disabled'} aria-label="Subir ${esc(x.nome)}">↑</button></div>`).join('')}
+      ${CIRCUITOS.map((c) => `<h3 class="suave" style="margin:16px 0 4px">Circuito ${c}</h3>${exs.map((x, i) => (x.circuito !== c ? '' : `<div class="item ${x.oculto ? 'oculto' : ''}"><button class="abrir" data-acao="editarExercicio" data-id="${esc(x.id)}">${esc(x.nome)}<span class="suave" style="display:block">${x.oculto ? 'Oculto' : `${x.opcional ? 'Opcional · ' : ''}${esc(x.alvo)}`}</span></button>
+        <button class="mover" data-acao="subir" data-i="${i}" ${exs.findIndex((y) => y.circuito === c) === i ? 'disabled' : ''} aria-label="Subir ${esc(x.nome)}">↑</button></div>`)).join('')}`).join('')}
       <div class="grupo"><button data-acao="editarExercicio" data-id="">Adicionar exercício</button><button class="texto" data-acao="restaurarTreino">Restaurar treino padrão</button></div></section>
     <section class="cartao" id="metas"><h2>Meta semanal</h2><div class="passos">${passo('meta.min', 'de', c.meta.min)}${passo('meta.max', 'a (treinos)', c.meta.max)}</div>
-      <h2 style="margin-top:20px">Voltas do circuito</h2><div class="passos">${passo('voltas.semanas', 'semanas iniciais', c.voltas.semanas)}${passo('voltas.inicio', 'voltas no início', c.voltas.inicio)}${passo('voltas.depois', 'voltas depois', c.voltas.depois)}</div></section>
+      <h2 style="margin-top:20px">Voltas do circuito</h2><div class="passos">${passo('voltas.semanas', 'semanas iniciais', c.voltas.semanas)}${passo('voltas.inicio', 'voltas no início', c.voltas.inicio)}${passo('voltas.depois', 'voltas depois', c.voltas.depois)}</div>
+      <h2 style="margin-top:20px">Treino guiado (segundos)</h2><div class="passos">${passo('descanso.voltas', 'descanso entre voltas', c.descanso.voltas, 15)}${passo('descanso.preparo', 'preparo do exercício', c.descanso.preparo)}</div></section>
     <section class="cartao"><h2>Aparência</h2><div class="grupo"><button data-acao="tema">Usar tema ${c.tema === 'claro' ? 'escuro' : 'claro'}</button></div></section>`;
 }
 
@@ -243,9 +251,10 @@ function botaoMarco() {
     : '<button class="largo" style="margin-top:12px" data-acao="marco">★ Fiz minha primeira barra completa</button>';
 }
 
-function folhaForca() {
+function folhaForca(b) {
+  circuitoFolha = b.dataset.c;
   const f = estado.dias[diaAberto]?.forca, p = plano(diaAberto);
-  const linhas = estado.config.exercicios.filter((x) => !x.oculto || f?.valores?.[x.id]).map((x) => {
+  const linhas = estado.config.exercicios.filter((x) => (!x.oculto && x.circuito === circuitoFolha) || f?.valores?.[x.id]).map((x) => {
     const salvo = f?.valores?.[x.id], base = salvo || ultimosValores(x.id, diaAberto) || {};
     const dentro = f?.valores ? !!salvo : !x.opcional;
     return `<div class="exercicio ${dentro ? '' : 'fora'}" data-ex="${esc(x.id)}">
@@ -255,7 +264,7 @@ function folhaForca() {
       <div class="passos">${x.medidas.map((m) => passo(`${x.id}.${m.id}`, m.rotulo, base[m.id] ?? m.padrao, m.passo)).join('')}</div>
       ${x.id === 'barra' ? `<div id="marco">${botaoMarco()}</div>` : ''}</div>`;
   }).join('');
-  abrirFolha('Circuito de força', `<p class="suave" style="margin-bottom:12px">Semana ${p.semana}. Sempre com 2–3 repetições sobrando. Quando ficar fácil, +1 ou 2.</p>
+  abrirFolha(`Circuito ${circuitoFolha}`, `<p class="suave" style="margin-bottom:12px">Semana ${p.semana}. Sempre com 2–3 repetições sobrando. Quando ficar fácil, +1 ou 2.</p>
     <div class="passos" style="margin:0 0 16px">${passo('voltas', 'voltas', f?.voltas ?? p.voltas)}</div>${linhas}
     ${f ? '<button class="texto largo" data-acao="removerForca">Remover este registro</button>' : ''}`,
   '<button class="principal forca" data-acao="salvarForca">Salvar treino</button>');
@@ -282,9 +291,13 @@ function folhaExercicio() {
   const x = rascunho, usado = datas().some((d) => estado.dias[d].forca?.valores?.[x.id]);
   const t = (nome, rotulo, v) => `<label class="campo"><span>${rotulo}</span><input name="${nome}" maxlength="${nome === 'nome' ? 60 : 200}" autocomplete="off" value="${esc(v)}"></label>`;
   abrirFolha(x.novo ? 'Novo exercício' : 'Editar exercício', `${t('nome', 'Nome', x.nome)}${t('alvo', 'Meta', x.alvo)}${t('dica', 'Dica (opcional)', x.dica)}
+    <label class="campo"><span>Circuito</span><select name="circuito">${CIRCUITOS.map((c) => `<option ${x.circuito === c ? 'selected' : ''}>${c}</option>`).join('')}</select></label>
     <label class="opcao"><input type="checkbox" name="opcional" ${x.opcional ? 'checked' : ''}>Opcional</label>
-    ${x.medidas.map((m, i) => `<div class="medida"><label class="campo" style="margin:0"><span>O que anotar (ex.: reps, kg, segundos)</span><input name="rotulo${i}" maxlength="20" autocomplete="off" value="${esc(m.rotulo)}"></label>
-      <div class="passos">${passo(`padrao${i}`, 'valor inicial', m.padrao)}${passo(`passo${i}`, 'ajuste por toque', m.passo)}</div>
+    ${x.medidas.map((m, i) => `<div class="medida"><label class="campo" style="margin:0"><span>Medida (ex.: reps, segundos, kg)</span><input name="rotulo${i}" maxlength="20" autocomplete="off" value="${esc(m.rotulo)}"></label>
+      <label class="campo"><span>No treino guiado</span><select name="tipo${i}">${[['reps', 'Repetições, com ritmo'], ['tempo', 'Tempo, com contagem'], ['carga', 'Só anotar (ex.: kg)']].map(([v, n]) => `<option value="${v}" ${m.tipo === v ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
+      <label class="campo so-reps"><span>Faixa mostrada (ex.: 10–15)</span><input name="faixa${i}" maxlength="30" autocomplete="off" value="${esc(m.faixa)}"></label>
+      <div class="passos">${passo(`padrao${i}`, 'valor inicial', m.padrao)}</div>
+      <div class="passos so-reps">${passo(`desce${i}`, 'descida (s)', m.desce)}${passo(`sobe${i}`, 'subida (s)', m.sobe)}</div>
       ${x.medidas.length > 1 ? `<button class="texto" data-acao="tirarMedida" data-i="${i}">Remover medida</button>` : ''}</div>`).join('')}
     <div class="grupo"><button data-acao="novaMedida">Adicionar medida</button>
       ${x.novo ? '' : `<button data-acao="ocultarExercicio">${x.oculto ? 'Mostrar no treino' : 'Ocultar do treino'}</button>`}
@@ -293,8 +306,11 @@ function folhaExercicio() {
 }
 function lerRascunho() {
   const v = (n) => $(`[name=${n}]`, folha).value.trim();
-  Object.assign(rascunho, { nome: v('nome'), alvo: v('alvo'), dica: v('dica'), opcional: $('[name=opcional]', folha).checked });
-  rascunho.medidas.forEach((m, i) => Object.assign(m, { rotulo: v(`rotulo${i}`) || 'reps', padrao: campo(`padrao${i}`), passo: campo(`passo${i}`) || 1 }));
+  Object.assign(rascunho, { nome: v('nome'), alvo: v('alvo'), dica: v('dica'), circuito: v('circuito'), opcional: $('[name=opcional]', folha).checked });
+  rascunho.medidas.forEach((m, i) => {
+    const tipo = v(`tipo${i}`), seg = (n) => Math.min(30, Math.round(campo(`${n}${i}`)));
+    Object.assign(m, { rotulo: v(`rotulo${i}`) || 'reps', tipo, faixa: v(`faixa${i}`), padrao: campo(`padrao${i}`), passo: tipo === 'tempo' ? 5 : 1, desce: seg('desce'), sobe: seg('sobe') });
+  });
 }
 const novoId = () => `x${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
 
@@ -346,7 +362,11 @@ const acoes = {
   abrirForca: folhaForca,
   abrirCorrida: folhaCorrida,
   abrirDia: (b) => { location.hash = b.dataset.dia === hoje() ? 'hoje' : `dia/${b.dataset.dia}`; },
-  fizForca: () => registrar('Força registrada.', (d) => { d.forca = { voltas: plano(diaAberto).voltas }; }),
+  fizForca: (b) => registrar('Força registrada.', (d) => { d.forca = { circuito: b.dataset.c, voltas: plano(diaAberto).voltas }; }),
+  verCircuito: (b) => { circuitoVisto = b.dataset.c; render(); },
+  comecar: (b) => Guia.comecar(b.dataset.c),
+  continuarTreino: () => Guia.continuar(),
+  guia: (b) => Guia.botao(b.dataset.b),
   salvarForca: () => {
     const valores = {};
     for (const linha of $$('.exercicio:not(.fora)', folha)) {
@@ -356,7 +376,7 @@ const acoes = {
       for (const m of x.medidas) valores[x.id][m.id] = campo(`${x.id}.${m.id}`);
     }
     const voltas = Math.min(20, Math.max(1, Math.round(campo('voltas'))));
-    registrar('Treino salvo.', (d) => { d.forca = Object.keys(valores).length ? { voltas, valores } : { voltas }; });
+    registrar('Treino salvo.', (d) => { d.forca = { circuito: circuitoFolha, voltas, ...(Object.keys(valores).length && { valores }) }; });
   },
   removerForca: () => registrar('Registro removido.', (d) => { delete d.forca; }),
   salvarCorrida: () => {
@@ -414,13 +434,15 @@ const acoes = {
     if (!antes) return;
     estado = antes; localStorage.removeItem(CHAVE_ANTERIOR); salvar(); render(); avisar('Dados anteriores restaurados.');
   },
-  subir: (b) => { const l = estado.config.exercicios, i = Number(b.dataset.i); [l[i - 1], l[i]] = [l[i], l[i - 1]]; salvar(); render(); },
+  subir: (b) => { const l = estado.config.exercicios, i = Number(b.dataset.i);
+    let k = i - 1; while (l[k].circuito !== l[i].circuito) k--;
+    [l[k], l[i]] = [l[i], l[k]]; salvar(); render(); },
   editarExercicio: (b) => {
     const x = estado.config.exercicios.find((e) => e.id === b.dataset.id);
-    rascunho = x ? clonar(x) : { id: novoId(), novo: true, nome: '', alvo: '', dica: '', medidas: [{ id: 'reps', rotulo: 'reps', padrao: 10, passo: 1 }] };
+    rascunho = x ? clonar(x) : { id: novoId(), novo: true, nome: '', circuito: 'A', alvo: '', dica: '', medidas: [REPS(10, '')] };
     folhaExercicio();
   },
-  novaMedida: () => { lerRascunho(); rascunho.medidas.push({ id: novoId(), rotulo: '', padrao: 1, passo: 1 }); folhaExercicio(); $$('.medida', folha).at(-1).scrollIntoView(); },
+  novaMedida: () => { lerRascunho(); rascunho.medidas.push({ ...REPS(1, ''), id: novoId(), rotulo: '' }); folhaExercicio(); $$('.medida', folha).at(-1).scrollIntoView(); },
   tirarMedida: (b) => { lerRascunho(); rascunho.medidas.splice(Number(b.dataset.i), 1); folhaExercicio(); },
   ocultarExercicio: () => { rascunho.oculto = !rascunho.oculto; acoes.salvarExercicio(); },
   excluirExercicio: () => {
@@ -436,9 +458,7 @@ const acoes = {
   },
   restaurarTreino: () => {
     if (!confirm('Voltar ao treino padrão? Exercícios que você criou ficam ocultos. O histórico não muda.')) return;
-    const ids = TREINO_PADRAO.map((x) => x.id);
-    const extras = estado.config.exercicios.filter((x) => !ids.includes(x.id)).map((x) => ({ ...x, oculto: true }));
-    estado.config.exercicios = [...clonar(TREINO_PADRAO), ...extras];
+    estado.config.exercicios = comTreinoPadrao(estado.config.exercicios);
     salvar(); render(); avisar('Treino padrão restaurado.');
   },
 };
@@ -454,7 +474,7 @@ document.addEventListener('change', (e) => {
   const m = e.target.closest('#metas') && e.target.name.split('.');
   if (!m) return;
   const g = estado.config[m[0]];
-  g[m[1]] = Math.min(14, Math.max(m[1] === 'semanas' ? 0 : 1, Math.round(lerNum(e.target))));
+  g[m[1]] = Math.min(m[0] === 'descanso' ? 600 : 14, Math.max(m[1] === 'semanas' ? 0 : 1, Math.round(lerNum(e.target))));
   if (m[1] === 'min') g.max = Math.max(g.max, g.min);
   if (m[1] === 'max') g.min = Math.min(g.min, g.max);
   salvar();
@@ -464,8 +484,8 @@ document.addEventListener('change', (e) => {
 // Virou o dia com o app aberto em segundo plano, ou outra aba gravou: atualiza.
 let ultimoDia = hoje();
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden || ultimoDia === hoje() || folha.open) return;
-  ultimoDia = hoje(); mes = ultimoDia.slice(0, 7); render();
+  if (document.hidden || ultimoDia === hoje() || folha.open || Guia.aberto()) return;
+  circuitoVisto = null; ultimoDia = hoje(); mes = ultimoDia.slice(0, 7); render();
 });
 addEventListener('storage', (e) => { if (e.key === CHAVE) { estado = carregar(); if (!folha.open) render(); } });
 let largura = innerWidth;

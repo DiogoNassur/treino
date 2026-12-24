@@ -6,6 +6,7 @@ App pessoal de registro de treino. PWA sem build, sem dependências e sem backen
 |---|---|
 | `dados.js` | treino padrão, gravação no `localStorage`, datas e cálculos |
 | `app.js` | telas e ações |
+| `guia.js` | treino guiado: timer, bipes e ritmo |
 | `graficos.js` | gráficos em SVG |
 | `style.css` | visual (cores no topo) |
 | `sw.js` | funcionamento offline |

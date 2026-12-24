@@ -4,21 +4,28 @@
 const CHAVE = 'treino-app';
 const CHAVE_ANTERIOR = 'treino-app.antes-da-importacao';
 
+const REPS = (padrao, faixa, desce = 2, sobe = 1, rotulo = 'reps') => ({ id: 'reps', rotulo, tipo: 'reps', faixa, padrao, passo: 1, desce, sobe });
+const TEMPO = (id, rotulo, padrao) => ({ id, rotulo, tipo: 'tempo', faixa: '', padrao, passo: 5, desce: 0, sobe: 0 });
+
+// Medida 'reps': o guia marca o ritmo (desce/sobe, em segundos). 'tempo': contagem regressiva. 'carga': só anotação.
 const TREINO_PADRAO = [
-  { id: 'agachamento', nome: 'Agachamento', alvo: '10–15 repetições, descendo devagar',
-    dica: 'Acima de 15 fáceis, segure um halter.',
-    medidas: [{ id: 'reps', rotulo: 'reps', padrao: 10, passo: 1 }, { id: 'kg', rotulo: 'kg', padrao: 0, passo: 1 }] },
-  { id: 'flexao', nome: 'Flexão de braço', alvo: 'Até sobrarem 2–3 repetições', dica: '',
-    medidas: [{ id: 'reps', rotulo: 'reps', padrao: 8, passo: 1 }] },
-  { id: 'barra', nome: 'Barra', alvo: '3–5 negativas (descida em 3–5 s) + dead hang de 20–30 s', dica: '',
-    medidas: [{ id: 'negativas', rotulo: 'negativas', padrao: 3, passo: 1 }, { id: 'hang', rotulo: 's de hang', padrao: 20, passo: 5 }] },
-  { id: 'ombro', nome: 'Desenvolvimento de ombro', alvo: '8–12 repetições, halteres de 10–12 kg', dica: '',
-    medidas: [{ id: 'reps', rotulo: 'reps', padrao: 8, passo: 1 }, { id: 'kg', rotulo: 'kg', padrao: 10, passo: 1 }] },
-  { id: 'prancha', nome: 'Prancha', alvo: '20–40 s', dica: '',
-    medidas: [{ id: 'seg', rotulo: 'segundos', padrao: 20, passo: 5 }] },
-  { id: 'remada', nome: 'Remada curvada', alvo: '10–12 repetições por lado, com halter', dica: '', opcional: true,
-    medidas: [{ id: 'reps', rotulo: 'reps/lado', padrao: 10, passo: 1 }, { id: 'kg', rotulo: 'kg', padrao: 10, passo: 1 }] },
+  { id: 'flexao', circuito: 'A', nome: 'Flexão de braço', alvo: 'Até sobrarem 2–3 repetições', dica: '', medidas: [REPS(8, '')] },
+  { id: 'agachamento', circuito: 'A', nome: 'Agachamento', alvo: '10–15 repetições, descendo devagar',
+    dica: 'Acima de 15 fáceis, segure um halter de 10 kg no peito.', medidas: [REPS(10, '10–15', 3)] },
+  { id: 'barra', circuito: 'A', nome: 'Barra', alvo: '3–5 negativas + dead hang de 20–30 s', dica: 'Suba com a ajuda da cadeira e desça em 3–5 s.',
+    medidas: [{ ...REPS(3, '3–5', 4, 4, 'negativas'), id: 'negativas' }, TEMPO('hang', 's de hang', 20)] },
+  { id: 'prancha', circuito: 'A', nome: 'Prancha', alvo: '20–40 s', dica: '', medidas: [TEMPO('seg', 'segundos', 20)] },
+  { id: 'afundo', circuito: 'B', nome: 'Afundo para trás', alvo: '6–8 repetições por perna',
+    dica: 'Comece sem peso. Mão na cadeira se faltar equilíbrio.', medidas: [REPS(6, '6–8 por perna', 2, 1, 'reps/perna')] },
+  { id: 'ombro', circuito: 'B', nome: 'Desenvolvimento de ombro', alvo: '6–12 repetições, 2 halteres de 10 kg',
+    dica: 'Se 10 kg pesar, faça um braço por vez.', medidas: [REPS(6, '6–12')] },
+  { id: 'ponte', circuito: 'B', nome: 'Ponte de glúteo', alvo: '10–15 repetições',
+    dica: 'Quando ficar fácil: halter sobre o quadril ou uma perna por vez.', medidas: [REPS(10, '10–15')] },
+  { id: 'remada', circuito: 'B', nome: 'Remada curvada', alvo: '10–12 repetições por lado, 1 halter de 10 kg',
+    dica: 'Apoie a outra mão na cadeira.', medidas: [REPS(10, '10–12 por lado', 2, 1, 'reps/lado')] },
+  { id: 'hang', circuito: 'B', nome: 'Dead hang', alvo: '20–30 s', dica: '', opcional: true, medidas: [TEMPO('seg', 'segundos', 20)] },
 ];
+const CIRCUITOS = ['A', 'B'];
 
 const clonar = (x) => JSON.parse(JSON.stringify(x));
 
@@ -28,16 +35,18 @@ function configPadrao() {
     meta: { min: 4, max: 5 },
     voltas: { semanas: 2, inicio: 2, depois: 3 },
     corrida: { km: 3, min: 20 },
+    descanso: { voltas: 75, preparo: 5 }, // segundos, no treino guiado
+    ritmo: true,
     exercicios: clonar(TREINO_PADRAO),
   };
 }
 
 /* Formato salvo:
    { app, versao, config, marco: 'AAAA-MM-DD'|null, ultimoBackup,
-     dias: { 'AAAA-MM-DD': { forca: { voltas, valores: { exercicio: { medida: n } } },
+     dias: { 'AAAA-MM-DD': { forca: { circuito, voltas, valores: { exercicio: { medida: n } } },
                              corrida: { km, seg, obs }, energia, dor } } } */
 function estadoVazio() {
-  return { app: 'treino', versao: 1, config: configPadrao(), dias: {}, marco: null, ultimoBackup: null };
+  return { app: 'treino', versao: 2, config: configPadrao(), dias: {}, marco: null, ultimoBackup: null };
 }
 
 // ---------- Validação (usada ao abrir e ao importar) ----------
@@ -48,29 +57,41 @@ function num(x, min, max, reserva) {
 }
 const texto = (x, max = 200) => (typeof x === 'string' ? x.slice(0, max) : '');
 
+function comTreinoPadrao(exercicios) {
+  const ids = TREINO_PADRAO.map((x) => x.id);
+  return [...clonar(TREINO_PADRAO), ...exercicios.filter((x) => !ids.includes(x.id)).map((x) => ({ ...x, oculto: true }))];
+}
+
 function normalizar(bruto) {
   if (!eObj(bruto) || bruto.app !== 'treino' || !eObj(bruto.dias)) return null;
   const e = estadoVazio();
   const c = eObj(bruto.config) ? bruto.config : {};
   e.config.tema = c.tema === 'claro' ? 'claro' : 'escuro';
-  for (const [grupo, max] of [['meta', 14], ['voltas', 52], ['corrida', 1000]]) {
+  for (const [grupo, max] of [['meta', 14], ['voltas', 52], ['corrida', 1000], ['descanso', 600]]) {
     for (const k in e.config[grupo]) e.config[grupo][k] = num(c[grupo]?.[k], 0, max, e.config[grupo][k]);
   }
+  e.config.ritmo = c.ritmo !== false;
   if (Array.isArray(c.exercicios)) {
     e.config.exercicios = c.exercicios.filter((x) => eObj(x) && x.id && Array.isArray(x.medidas)).map((x) => ({
       id: texto(x.id, 60), nome: texto(x.nome, 60) || 'Exercício', alvo: texto(x.alvo), dica: texto(x.dica),
+      circuito: x.circuito === 'B' ? 'B' : 'A',
       ...(x.opcional === true && { opcional: true }), ...(x.oculto === true && { oculto: true }),
       medidas: x.medidas.filter((m) => eObj(m) && m.id).map((m) => ({
         id: texto(m.id, 60), rotulo: texto(m.rotulo, 20) || 'reps',
+        tipo: ['reps', 'tempo', 'carga'].includes(m.tipo) ? m.tipo : m.rotulo === 'kg' ? 'carga' : 'reps',
+        faixa: texto(m.faixa, 30), desce: num(m.desce, 0, 30, 2), sobe: num(m.sobe, 0, 30, 1),
         padrao: num(m.padrao, 0, 9999, 0), passo: num(m.passo, 0.1, 100, 1),
       })),
     }));
   }
+  // Versão 1 tinha um circuito só: entra o treino novo e o que sobrou fica oculto, sem mexer no histórico.
+  if (!(bruto.versao >= 2)) e.config.exercicios = comTreinoPadrao(e.config.exercicios);
   for (const [data, d] of Object.entries(bruto.dias)) {
     if (!eData(data) || !eObj(d)) continue;
     const novo = {};
     if (eObj(d.forca)) {
       novo.forca = { voltas: num(d.forca.voltas, 1, 20, 2) };
+      if (CIRCUITOS.includes(d.forca.circuito)) novo.forca.circuito = d.forca.circuito;
       if (eObj(d.forca.valores)) {
         novo.forca.valores = {};
         for (const [ex, ms] of Object.entries(d.forca.valores)) {
@@ -154,6 +175,13 @@ function plano(data) {
   const v = estado.config.voltas;
   return { semana, voltas: semana <= v.semanas ? v.inicio : v.depois };
 }
+
+// Os circuitos se revezam: o de hoje é o que não foi feito da última vez.
+function proximoCircuito(data) {
+  const d = datas().reverse().find((x) => x < data && estado.dias[x].forca?.circuito);
+  return d && estado.dias[d].forca.circuito === 'A' ? 'B' : 'A';
+}
+const exerciciosDe = (circuito) => estado.config.exercicios.filter((x) => !x.oculto && x.circuito === circuito);
 
 function ultimosValores(exercicio, antesDe) {
   const d = datas().reverse().find((x) => x < antesDe && estado.dias[x].forca?.valores?.[exercicio]);
