@@ -1,6 +1,6 @@
 // Ao publicar qualquer mudança no app, aumente este número: é isso que faz o
 // celular baixar a versão nova. O que você editou no treino não passa por aqui.
-const VERSAO = 4;
+const VERSAO = 5;
 
 const CACHE = `treino-v${VERSAO}`;
 const ARQUIVOS = [

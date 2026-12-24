@@ -82,3 +82,5 @@ dialog::backdrop { background: rgb(0 0 0 / .6); }
   #guia .lugar-figura svg { height: 19vh; } #guia h1 { font-size: 24px; } #guia .meio { padding: 8px 16px; } #guia .meio .suave { display: none; }
   .numero { font-size: 64px; margin-top: 0; } .fase { font-size: 20px; min-height: 28px; } .controles .principal { min-height: 60px; } .seguir { padding-bottom: 8px; }
 }
+.abas.modo { margin-top: 12px; } .abas.modo button { flex: 1; width: auto; }
+.centro { text-align: center; margin-top: 8px; }

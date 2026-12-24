@@ -29,7 +29,8 @@ const clonar = (x) => JSON.parse(JSON.stringify(x));
 const CHAVE = 'treino-app.v3';
 
 let estado = (() => {
-  const padrao = { exercicios: clonar(TREINO_PADRAO), voltas: 2, descanso: 75, preparo: 5, ritmo: true, ultimo: null };
+  const padrao = { exercicios: clonar(TREINO_PADRAO), voltas: 2, descanso: 75, preparo: 5, ritmo: true, ultimo: null,
+    modo: 'tempo', janela: 45, troca: 10 }; // por tempo: cada exercício de repetição dura `janela` segundos
   try {
     const e = { ...padrao, ...JSON.parse(localStorage.getItem(CHAVE)) };
     // A remada saiu do treino: troca também em quem já tinha a lista salva.
@@ -37,6 +38,8 @@ let estado = (() => {
     return e;
   } catch { return padrao; }
 })();
+
+const porTempo = () => estado.modo === 'tempo';
 
 function salvar() {
   try { localStorage.setItem(CHAVE, JSON.stringify(estado)); } catch { alert('Não foi possível salvar neste navegador.'); }

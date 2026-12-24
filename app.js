@@ -13,6 +13,11 @@ function render() {
 }
 addEventListener('hashchange', () => { if (folha.open) folha.close(); render(); scrollTo(0, 0); });
 
+function minutos(exs) {
+  const volta = exs.flatMap((x) => x.etapas).reduce((t, e) => t + estado.troca + (e.tipo === 'tempo' ? e.seg : estado.janela), 0);
+  return Math.round((volta * estado.voltas + estado.descanso * (estado.voltas - 1)) / 60);
+}
+
 function telaTreino() {
   const c = visto || daVez(), exs = doCircuito(c), parado = Guia.emAndamento();
   tela.innerHTML = `
@@ -23,6 +28,8 @@ function telaTreino() {
     <div class="linha voltas"><span class="cresce">Voltas</span>
       <button data-acao="voltas" data-n="-1" aria-label="Menos voltas" ${estado.voltas <= 1 ? 'disabled' : ''}>−</button><b>${estado.voltas}</b>
       <button data-acao="voltas" data-n="1" aria-label="Mais voltas" ${estado.voltas >= 9 ? 'disabled' : ''}>+</button></div>
+    <div class="abas modo" role="group" aria-label="Troca de exercício">${[['tempo', 'Por tempo'], ['reps', 'Por repetições']].map(([m, n]) => `<button data-acao="modo" data-m="${m}" aria-pressed="${estado.modo === m}">${n}</button>`).join('')}</div>
+    <p class="suave centro">${porTempo() ? `O bip troca o exercício sozinho. Cerca de ${minutos(exs)} min.` : 'Você toca em “Terminei” para passar.'}</p>
     ${parado ? `<button class="principal forca" data-acao="continuar">Continuar treino ${parado}</button>` : ''}
     ${exs.length ? `<button class="principal ${parado ? '' : 'forca'}" data-acao="comecar" data-c="${c}">${parado ? 'Começar do zero' : 'Começar'}</button>` : ''}
     <a class="texto" href="#editar">Editar treino</a>`;
@@ -35,7 +42,7 @@ function telaEditar() {
     `<div class="item"><button class="abrir" data-acao="editar" data-id="${esc(x.id)}">${esc(x.nome)}</button>
       <button class="mover" data-acao="subir" data-id="${esc(x.id)}" ${i ? '' : 'disabled'} aria-label="Subir ${esc(x.nome)}">↑</button></div>`).join('')}
       <button class="largo" data-acao="novo" data-c="${c}">Adicionar exercício</button></section>`; }).join('')}
-    <section class="cartao" id="tempos">${campoNum('descanso', 'Descanso entre voltas (s)', estado.descanso)}${campoNum('preparo', 'Preparo antes de cada exercício (s)', estado.preparo)}</section>
+    <section class="cartao" id="tempos">${campoNum('descanso', 'Descanso entre voltas (s)', estado.descanso)}${campoNum('janela', 'Por tempo: duração de cada exercício (s)', estado.janela)}${campoNum('troca', 'Por tempo: troca entre exercícios (s)', estado.troca)}${campoNum('preparo', 'Por repetições: preparo (s)', estado.preparo)}</section>
     <button class="texto" data-acao="restaurar">Restaurar treino padrão</button>`;
 }
 
@@ -77,6 +84,7 @@ const achar = (id) => estado.exercicios.findIndex((x) => x.id === id);
 const acoes = {
   ver: (b) => { visto = b.dataset.c; render(); },
   voltas: (b) => { estado.voltas += Number(b.dataset.n); salvar(); render(); },
+  modo: (b) => { estado.modo = b.dataset.m; salvar(); render(); },
   comecar: (b) => { visto = null; Guia.comecar(b.dataset.c); },
   continuar: () => { visto = null; Guia.continuar(); },
   guia: (b) => Guia.botao(b.dataset.b),

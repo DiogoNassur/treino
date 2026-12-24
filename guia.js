@@ -25,7 +25,8 @@ const Guia = (() => {
   }
   // Som que cai no segundo s da fase atual.
   function somDo(s, emMs) {
-    if (fase === 'reps') {
+    const falta = duracao - s;
+    if (fase === 'reps' && falta > 3) {
       const { desce, sobe } = passos[i].etapa, ciclo = desce + sobe;
       if (!estado.ritmo || !ciclo) return;
       const p = s % ciclo;
@@ -34,7 +35,6 @@ const Guia = (() => {
       else bipe(660, 0.03, 0.12, emMs);
       return;
     }
-    const falta = duracao - s;
     if (falta === 0) { bipe(1175, fase === 'preparo' ? 0.2 : 0.5, 0.7, emMs); navigator.vibrate?.(200); }
     else if (falta <= 3 && s > 0) bipe(784, 0.1, 0.5, emMs);
   }
@@ -57,7 +57,7 @@ const Guia = (() => {
     if (i >= passos.length) return terminar();
     localStorage.setItem(CHAVE_GUIA, JSON.stringify({ em: Date.now(), circuito, voltas, i }));
     if (passos[i].descanso) entrar('descanso', Math.max(1, estado.descanso));
-    else entrar('preparo', Math.max(1, estado.preparo));
+    else entrar('preparo', Math.max(1, porTempo() ? estado.troca : estado.preparo));
   }
   function terminar() {
     localStorage.removeItem(CHAVE_GUIA);
@@ -77,7 +77,7 @@ const Guia = (() => {
     if (agora >= duracao * 1000) {
       if (fase !== 'preparo') return ir(i + 1);
       const e = passos[i].etapa;
-      return entrar(e.tipo, e.tipo === 'tempo' ? Math.max(1, e.seg) : Infinity);
+      return entrar(e.tipo, e.tipo === 'tempo' ? Math.max(1, e.seg) : porTempo() ? Math.max(1, estado.janela) : Infinity);
     }
     numeros(agora / 1000);
   }
@@ -92,6 +92,7 @@ const Guia = (() => {
         n = Math.floor(s / ciclo) + 1;
         legenda = s % ciclo < m.desce ? 'desce' : 'sobe';
       } else { n = m.faixa.split(' ')[0] || '✓'; legenda = 'no seu ritmo'; }
+      if (duracao < Infinity) n = Math.max(1, Math.ceil(duracao - s));
     } else {
       n = Math.max(1, Math.ceil(duracao - s));
       legenda = { preparo: 'prepare-se', tempo: 'segure', descanso: 'respire' }[fase];
@@ -125,7 +126,7 @@ const Guia = (() => {
         <div class="numero"></div><div class="fase"></div></div>
       <p class="seguir">A seguir: ${esc(nomeDo(passos[i + 1]))}</p>
       <div class="controles">
-        ${fase === 'reps' ? '<button class="principal forca" data-acao="guia" data-b="avancar">Terminei</button>' : ''}
+        ${fase === 'reps' && duracao === Infinity ? '<button class="principal forca" data-acao="guia" data-b="avancar">Terminei</button>' : ''}
         <div class="linha"><button class="cresce" data-acao="guia" data-b="voltar" ${i ? '' : 'disabled'}>Voltar</button>
           <button class="cresce" data-acao="guia" data-b="pausar">${pausadoEm === null ? 'Pausar' : 'Retomar'}</button>
           <button class="cresce" data-acao="guia" data-b="avancar">Pular</button></div></div>`;
@@ -171,7 +172,7 @@ const Guia = (() => {
       if (b === 'fechar') return caixa.close();
       if (b === 'avancar') return ir(i + 1);
       if (b === 'voltar') return ir(i - 1);
-      if (b === 'ritmo') { estado.ritmo = !estado.ritmo; salvar(); return fase === 'reps' && pausadoEm === null ? entrar('reps', Infinity) : desenhar(); }
+      if (b === 'ritmo') { estado.ritmo = !estado.ritmo; salvar(); return fase === 'reps' && duracao === Infinity && pausadoEm === null ? entrar('reps', Infinity) : desenhar(); }
       if (pausadoEm === null) pausadoEm = performance.now();
       else { inicio += performance.now() - pausadoEm; pausadoEm = null; }
       desenhar();
