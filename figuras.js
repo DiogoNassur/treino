@@ -3,7 +3,7 @@
 'use strict';
 
 const Figuras = (() => {
-  // q: quadril, o: ombro, m: mão, p: pé, m2/p2: lado de trás
+  // q: quadril, o: ombro, m: mão, p: pé, p2: pé de trás
   const F = {
     flexao: { alto: { q: [91, 107], o: [130, 91], m: [131, 133], p: [36, 131] }, baixo: { q: [96, 124], o: [137, 119], m: [131, 133], p: [36, 131] },
       busca: 'flexão de braço execução correta',
@@ -29,9 +29,10 @@ const Figuras = (() => {
     ponte: { alto: { q: [95, 105], o: [60, 128], m: [102, 132], p: [134, 131] }, baixo: { q: [101, 127], o: [60, 128], m: [102, 132], p: [134, 131] },
       busca: 'ponte de glúteo execução correta',
       como: ['Deitado, pés no chão perto do quadril.', 'Empurre o chão com os calcanhares e suba o quadril.', 'Aperte o glúteo em cima, sem arquear a lombar.'] },
-    remada: { props: 'cadeira', peso: ['m'], alto: { q: [70, 76], o: [107, 57], m: [92, 78], p: [80, 131], m2: [138, 87] }, baixo: { q: [70, 76], o: [107, 57], m: [108, 100], p: [80, 131], m2: [138, 87] },
-      busca: 'remada unilateral com halter execução correta',
-      como: ['Uma mão na cadeira, tronco inclinado e costas retas.', 'Puxe o halter em direção ao quadril.', 'Desça devagar, sem girar o tronco.'] },
+    // Aqui o braço não dobra: tronco e cabeça sobem em relação ao ombro (c = distância ombro-cabeça).
+    escapular: { props: 'barra', alto: { q: [94, 98], o: [98, 62], m: [100, 18], p: [76, 145], c: [21] }, baixo: { q: [97, 110], o: [98, 62], m: [100, 18], p: [80, 157], c: [7] },
+      busca: 'barra escapular scapular pull up execução',
+      como: ['Pendure-se com os braços esticados.', 'Puxe os ombros para baixo, longe das orelhas, sem dobrar os cotovelos.', 'Segure um instante e solte devagar.'] },
   };
   const BRACO = 22, PERNA = 30, SVG = 'http://www.w3.org/2000/svg';
 
@@ -50,7 +51,6 @@ const Figuras = (() => {
     svg.setAttribute('viewBox', `10 ${topo} 170 ${144 - topo}`); svg.setAttribute('class', 'figura'); svg.setAttribute('aria-hidden', 'true');
     const noAr = f.props === 'barra';
     if (!noAr) el('path', { d: 'M14 137H176', class: 'chao' }, svg);
-    if (f.props === 'cadeira') el('path', { d: 'M126 92H160V52M128 92V135M160 92V135', class: 'apoio' }, svg);
     const fundo = el('path', { class: 'membro fundo' }, svg), corpo = el('path', { class: 'membro' }, svg), cabeca = el('circle', { r: 9, class: 'cabeca' }, svg);
     if (noAr) { svg.setAttribute('viewBox', '10 -6 170 172'); el('circle', { cx: 100, cy: 18, r: 5, class: 'ferro' }, svg); }
     const pesos = (f.peso || []).map(() => el('path', { class: 'halter' }, svg));
@@ -58,11 +58,11 @@ const Figuras = (() => {
     const pose = (k) => {
       const P = {}, b = f.baixo || f.alto;
       for (const n in f.alto) P[n] = f.alto[n].map((v, i) => v + (b[n][i] - v) * k);
-      const { q, o, m, p, m2, p2 } = P, pe = (a) => (noAr ? a : [a[0] + (id === 'flexao' || id === 'prancha' ? 2 : 10), a[1] + 2]);
+      const { q, o, m, p, p2, c: [c] = [17] } = P, pe = (a) => (noAr ? a : [a[0] + (id === 'flexao' || id === 'prancha' ? 2 : 10), a[1] + 2]);
       corpo.setAttribute('d', l(o, junta(o, m, BRACO, -1), m) + l(o, q, junta(q, p, PERNA, 1), p, pe(p)));
-      fundo.setAttribute('d', (m2 ? l(o, junta(o, m2, BRACO, -1), m2) : '') + (p2 ? l(q, junta(q, p2, PERNA, 1), p2, pe(p2)) : ''));
+      fundo.setAttribute('d', p2 ? l(q, junta(q, p2, PERNA, 1), p2, pe(p2)) : '');
       const d = Math.hypot(o[0] - q[0], o[1] - q[1]);
-      cabeca.setAttribute('cx', o[0] + (o[0] - q[0]) / d * 17); cabeca.setAttribute('cy', Math.min(noAr ? 999 : 126, o[1] + (o[1] - q[1]) / d * 17));
+      cabeca.setAttribute('cx', o[0] + (o[0] - q[0]) / d * c); cabeca.setAttribute('cy', Math.min(noAr ? 999 : 126, o[1] + (o[1] - q[1]) / d * c));
       pesos.forEach((h) => h.setAttribute('d', `M${m[0] - 11} ${m[1]}h22M${m[0] - 10} ${m[1] - 5}v10M${m[0] + 10} ${m[1] - 5}v10`));
     };
     pose(0);

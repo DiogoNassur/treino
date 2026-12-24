@@ -18,8 +18,8 @@ const TREINO_PADRAO = [
     dica: 'Se pesar, faça um braço por vez.', etapas: [reps('6–12 repetições')] },
   { id: 'ponte', circuito: 'B', nome: 'Ponte de glúteo', alvo: '10–15 repetições',
     dica: 'Quando ficar fácil: halter sobre o quadril ou uma perna por vez.', etapas: [reps('10–15 repetições')] },
-  { id: 'remada', circuito: 'B', nome: 'Remada curvada', alvo: '10–12 repetições por lado, 1 halter de 10 kg',
-    dica: 'Apoie a outra mão na cadeira.', etapas: [reps('10–12 por lado')] },
+  { id: 'escapular', circuito: 'B', nome: 'Barra escapular', alvo: '5–8 repetições, braços esticados',
+    dica: 'Movimento curto: só os ombros se mexem.', etapas: [reps('5–8 repetições', 2, 2)] },
   { id: 'hang', circuito: 'B', nome: 'Dead hang', alvo: '20–30 s', dica: 'Opcional.', etapas: [tempo(20)] },
 ];
 const CIRCUITOS = ['A', 'B'];
@@ -30,7 +30,12 @@ const CHAVE = 'treino-app.v3';
 
 let estado = (() => {
   const padrao = { exercicios: clonar(TREINO_PADRAO), voltas: 2, descanso: 75, preparo: 5, ritmo: true, ultimo: null };
-  try { return { ...padrao, ...JSON.parse(localStorage.getItem(CHAVE)) }; } catch { return padrao; }
+  try {
+    const e = { ...padrao, ...JSON.parse(localStorage.getItem(CHAVE)) };
+    // A remada saiu do treino: troca também em quem já tinha a lista salva.
+    e.exercicios = e.exercicios.map((x) => (x.id === 'remada' ? clonar(TREINO_PADRAO.find((n) => n.id === 'escapular')) : x));
+    return e;
+  } catch { return padrao; }
 })();
 
 function salvar() {

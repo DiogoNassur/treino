@@ -39,7 +39,6 @@ button:active { filter: brightness(1.15); } button:disabled { opacity: .35; curs
 .figura { display: block; }
 .membro { fill: none; stroke: var(--texto); stroke-width: 9; stroke-linecap: round; stroke-linejoin: round; } .fundo { stroke: var(--apagado); }
 .cabeca { fill: var(--texto); } .chao { stroke: var(--linha); stroke-width: 3; }
-.apoio { fill: none; stroke: var(--apagado); stroke-width: 5; stroke-linecap: round; stroke-linejoin: round; }
 .ferro { fill: var(--forca); } .halter { stroke: var(--forca); stroke-width: 6; stroke-linecap: round; }
 .lugar-figura { width: 100%; }
 .lugar-figura svg { max-width: 100%; height: min(32vh, 260px); margin: 0 auto; }
