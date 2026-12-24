@@ -1,10 +1,10 @@
 <!DOCTYPE html>
-<html lang="pt-BR" data-tema="escuro">
+<html lang="pt-BR">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Treino</title>
-<meta name="description" content="Registro pessoal de treino. Os dados ficam só neste aparelho.">
+<meta name="description" content="Meu circuito de treino, com timer e ritmo.">
 <meta name="theme-color" content="#0b0b0b">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icones/icone-192.png">
@@ -13,12 +13,10 @@
 </head>
 <body>
 <main id="tela"></main>
-<nav id="nav" aria-label="Seções"></nav>
-<dialog id="folha"></dialog>
+<dialog id="folha" aria-labelledby="tituloFolha"></dialog>
 <dialog id="guia" aria-label="Treino guiado"></dialog>
-<div id="aviso" role="status" hidden></div>
-<script src="dados.js"></script>
-<script src="graficos.js"></script>
+<script src="treino.js"></script>
+<script src="figuras.js"></script>
 <script src="guia.js"></script>
 <script src="app.js"></script>
 </body>

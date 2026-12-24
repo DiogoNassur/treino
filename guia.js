@@ -26,8 +26,8 @@ const Guia = (() => {
   // Som que cai no segundo s da fase atual.
   function somDo(s, emMs) {
     if (fase === 'reps') {
-      const { desce, sobe } = passos[i].medida, ciclo = desce + sobe;
-      if (!estado.config.ritmo || !ciclo) return;
+      const { desce, sobe } = passos[i].etapa, ciclo = desce + sobe;
+      if (!estado.ritmo || !ciclo) return;
       const p = s % ciclo;
       if (p === 0 && desce) bipe(440, 0.12, 0.5, emMs);
       else if (p === desce) bipe(880, 0.12, 0.5, emMs);
@@ -43,12 +43,7 @@ const Guia = (() => {
   function montar() {
     passos = [];
     for (let v = 1; v <= voltas; v++) {
-      for (const ex of exerciciosDe(circuito)) {
-        const ultimos = ultimosValores(ex.id, somarDias(hoje(), 1)) || {};
-        for (const medida of ex.medidas) {
-          if (medida.tipo !== 'carga') passos.push({ ex, medida, volta: v, seg: Math.max(1, Math.round(ultimos[medida.id] || medida.padrao)) });
-        }
-      }
+      for (const ex of doCircuito(circuito)) for (const etapa of ex.etapas) passos.push({ ex, etapa, volta: v });
       if (v < voltas && passos.length) passos.push({ descanso: true, volta: v });
     }
   }
@@ -60,17 +55,13 @@ const Guia = (() => {
   function ir(n) {
     i = Math.max(0, n);
     if (i >= passos.length) return terminar();
-    localStorage.setItem(CHAVE_GUIA, JSON.stringify({ data: hoje(), circuito, voltas, i }));
-    if (passos[i].descanso) entrar('descanso', Math.max(1, estado.config.descanso.voltas));
-    else entrar('preparo', Math.max(1, estado.config.descanso.preparo));
+    localStorage.setItem(CHAVE_GUIA, JSON.stringify({ em: Date.now(), circuito, voltas, i }));
+    if (passos[i].descanso) entrar('descanso', Math.max(1, estado.descanso));
+    else entrar('preparo', Math.max(1, estado.preparo));
   }
   function terminar() {
     localStorage.removeItem(CHAVE_GUIA);
-    // Preserva repetições já anotadas hoje, se forem deste circuito.
-    alterarDia(hoje(), (d) => {
-      const v = d.forca?.circuito === circuito && d.forca.valores;
-      d.forca = { circuito, voltas, ...(v && { valores: v }) };
-    });
+    estado.ultimo = circuito; salvar(); // é só isso que o app lembra: qual circuito vem depois
     fase = 'fim'; clearInterval(relogio); soltarTela(); desenhar();
     [0, 180, 360].forEach((ms, k) => bipe([784, 988, 1175][k], k === 2 ? 0.5 : 0.15, 0.6, ms));
   }
@@ -85,8 +76,8 @@ const Guia = (() => {
     }
     if (agora >= duracao * 1000) {
       if (fase !== 'preparo') return ir(i + 1);
-      const p = passos[i];
-      return entrar(p.medida.tipo, p.medida.tipo === 'tempo' ? p.seg : Infinity);
+      const e = passos[i].etapa;
+      return entrar(e.tipo, e.tipo === 'tempo' ? Math.max(1, e.seg) : Infinity);
     }
     numeros(agora / 1000);
   }
@@ -96,11 +87,11 @@ const Guia = (() => {
     let n, legenda;
     s = Math.max(0, s);
     if (fase === 'reps') {
-      const m = passos[i].medida, ciclo = m.desce + m.sobe;
-      if (estado.config.ritmo && ciclo) {
+      const m = passos[i].etapa, ciclo = m.desce + m.sobe;
+      if (estado.ritmo && ciclo) {
         n = Math.floor(s / ciclo) + 1;
         legenda = s % ciclo < m.desce ? 'desce' : 'sobe';
-      } else { n = m.faixa.split(' ')[0] || '✓'; legenda = m.faixa ? m.rotulo : 'no seu ritmo'; }
+      } else { n = m.faixa.split(' ')[0] || '✓'; legenda = 'no seu ritmo'; }
     } else {
       n = Math.max(1, Math.ceil(duracao - s));
       legenda = { preparo: 'prepare-se', tempo: 'segure', descanso: 'respire' }[fase];
@@ -113,24 +104,24 @@ const Guia = (() => {
   function nomeDo(p) {
     if (!p) return 'fim do treino';
     if (p.descanso) return 'descanso';
-    return p.ex.nome + (p.ex.medidas.filter((m) => m.tipo !== 'carga').length > 1 ? ` (${p.medida.rotulo})` : '');
+    return p.ex.nome + (p.etapa.rotulo ? ` (${p.etapa.rotulo})` : '');
   }
   function desenhar() {
     if (fase === 'fim') {
       caixa.className = 'fim';
-      caixa.innerHTML = `<div class="meio"><h1>Treino feito</h1><p>Circuito ${circuito} · ${voltas} ${voltas === 1 ? 'volta' : 'voltas'}. Já está registrado.</p></div>
+      caixa.innerHTML = `<div class="meio"><h1>Treino feito</h1><p>Circuito ${circuito}, ${voltas} ${voltas === 1 ? 'volta' : 'voltas'}. Da próxima vez é o ${daVez()}.</p></div>
         <div class="controles"><button class="principal" data-acao="guia" data-b="fechar">Pronto</button></div>`;
       return;
     }
-    const p = passos[i], desc = p.descanso, m = p.medida;
-    const alvo = desc ? `Volta ${p.volta} feita` : m.tipo === 'tempo' ? `${p.seg} segundos` : m.faixa ? `${m.faixa} · ${m.rotulo}` : p.ex.alvo;
+    const p = passos[i], desc = p.descanso, m = p.etapa;
+    const alvo = desc ? `Volta ${p.volta} feita` : m.tipo === 'tempo' ? `${m.seg} segundos` : m.faixa || p.ex.alvo;
     caixa.className = fase;
     caixa.innerHTML = `
       <div class="topo"><p class="cresce">Circuito ${circuito} · volta ${desc ? p.volta + 1 : p.volta} de ${voltas}</p>
-        <button data-acao="guia" data-b="ritmo" aria-pressed="${estado.config.ritmo}">Ritmo ${estado.config.ritmo ? 'ligado' : 'desligado'}</button>
+        <button data-acao="guia" data-b="ritmo" aria-pressed="${estado.ritmo}">Ritmo ${estado.ritmo ? 'ligado' : 'desligado'}</button>
         <button class="fechar" data-acao="guia" data-b="fechar" aria-label="Sair do treino">✕</button></div>
       <div class="barra-guia"><i style="width:${(i / passos.length) * 100}%"></i></div>
-      <div class="meio"><h1>${esc(desc ? 'Descanso' : nomeDo(p))}</h1><p>${esc(alvo)}</p>${!desc && p.ex.dica ? `<p class="suave">${esc(p.ex.dica)}</p>` : ''}
+      <div class="meio"><div class="lugar-figura"></div><h1>${esc(desc ? 'Descanso' : nomeDo(p))}</h1><p>${esc(alvo)}</p>${!desc && p.ex.dica ? `<p class="suave">${esc(p.ex.dica)}</p>` : ''}
         <div class="numero"></div><div class="fase"></div></div>
       <p class="seguir">A seguir: ${esc(nomeDo(passos[i + 1]))}</p>
       <div class="controles">
@@ -138,6 +129,10 @@ const Guia = (() => {
         <div class="linha"><button class="cresce" data-acao="guia" data-b="voltar" ${i ? '' : 'disabled'}>Voltar</button>
           <button class="cresce" data-acao="guia" data-b="pausar">${pausadoEm === null ? 'Pausar' : 'Retomar'}</button>
           <button class="cresce" data-acao="guia" data-b="avancar">Pular</button></div></div>`;
+    // No descanso, mostra o próximo exercício. Nas repetições, o boneco segue o mesmo relógio do bipe.
+    const f = desc ? passos[i + 1] : p, e = f.etapa, fig = Figuras.criar(idFigura(f.ex, e), () =>
+      Figuras.posicao(((pausadoEm ?? performance.now()) - inicio) / 1000, e.desce, e.sobe));
+    if (fig) caixa.querySelector('.lugar-figura').append(fig);
     ultimoTexto = '';
     numeros(((pausadoEm ?? performance.now()) - inicio) / 1000);
   }
@@ -164,19 +159,19 @@ const Guia = (() => {
   }
   caixa.addEventListener('close', () => { clearInterval(relogio); soltarTela(); audio?.suspend(); render(); });
 
+  // Dá para continuar um treino interrompido por até 3 horas.
   function salvo() {
-    try { const a = JSON.parse(localStorage.getItem(CHAVE_GUIA)); return a?.data === hoje() ? a : null; } catch { return null; }
+    try { const a = JSON.parse(localStorage.getItem(CHAVE_GUIA)); return Date.now() - a.em < 3 * 36e5 ? a : null; } catch { return null; }
   }
   return {
-    aberto: () => caixa.open,
     emAndamento: () => salvo()?.circuito,
-    comecar(c) { circuito = c; voltas = plano(hoje()).voltas; circuitoVisto = null; abrir(0); },
+    comecar(c) { circuito = c; voltas = estado.voltas; abrir(0); },
     continuar() { const a = salvo(); if (!a) return render(); ({ circuito, voltas } = a); abrir(a.i); },
     botao(b) {
       if (b === 'fechar') return caixa.close();
       if (b === 'avancar') return ir(i + 1);
       if (b === 'voltar') return ir(i - 1);
-      if (b === 'ritmo') { estado.config.ritmo = !estado.config.ritmo; salvar(); return fase === 'reps' && pausadoEm === null ? entrar('reps', Infinity) : desenhar(); }
+      if (b === 'ritmo') { estado.ritmo = !estado.ritmo; salvar(); return fase === 'reps' && pausadoEm === null ? entrar('reps', Infinity) : desenhar(); }
       if (pausadoEm === null) pausadoEm = performance.now();
       else { inicio += performance.now() - pausadoEm; pausadoEm = null; }
       desenhar();
